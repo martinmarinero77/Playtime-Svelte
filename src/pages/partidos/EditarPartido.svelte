@@ -2,6 +2,12 @@
     import Navbar from "../../components/Navbar.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
     import { eventosApi } from "../../lib/api.js";
+    import {
+        LIMITES,
+        limpiarTexto,
+        obtenerFechaLocalHoy,
+        obtenerHoraLocalActual,
+    } from "../../lib/validations.js";
 
     let { eventoId = "", onNavigate = () => {} } = $props();
 
@@ -20,6 +26,11 @@
         modoIngreso: "LIBRE",
         descripcion: "",
     });
+
+    const fechaMinima = obtenerFechaLocalHoy();
+    let horaMinima = $derived(
+        form.fecha === fechaMinima ? obtenerHoraLocalActual() : undefined,
+    );
 
     function aDatetimeLocal(iso) {
         if (!iso) return "";
@@ -67,14 +78,46 @@
     async function handleGuardarCambios(e) {
         e.preventDefault();
         errorMsg = "";
+
+        const tituloLimpio = limpiarTexto(form.titulo);
+        const ubicacionLimpia = limpiarTexto(form.ubicacionTexto);
+        const descripcionLimpia = limpiarTexto(form.descripcion);
+        const cupoNum = Number(form.cupoMaximo);
+
+        if (
+            tituloLimpio.length < LIMITES.tituloEvento.min ||
+            tituloLimpio.length > LIMITES.tituloEvento.max
+        ) {
+            errorMsg = `El título debe tener entre ${LIMITES.tituloEvento.min} y ${LIMITES.tituloEvento.max} caracteres.`;
+            return;
+        }
+        if (
+            cupoNum < LIMITES.cupoEvento.min ||
+            cupoNum > LIMITES.cupoEvento.max
+        ) {
+            errorMsg = `El cupo debe estar entre ${LIMITES.cupoEvento.min} y ${LIMITES.cupoEvento.max} jugadores.`;
+            return;
+        }
+
+        const fechaHoraObj = new Date(`${form.fecha}T${form.hora}`);
+        if (fechaHoraObj <= new Date()) {
+            errorMsg = "La fecha y hora del partido deben ser futuras.";
+            return;
+        }
+
         guardando = true;
         try {
-            const payload = {
-                ...form,
-                fechaHora: new Date(`${form.fecha}T${form.hora}`).toISOString(),
-                cupoMaximo: Number(form.cupoMaximo),
-            };
-            await eventosApi.actualizar(eventoId, payload);
+            await eventosApi.actualizar(eventoId, {
+                titulo: tituloLimpio,
+                deporte: form.deporte,
+                fechaHora: fechaHoraObj.toISOString(),
+                ubicacionTexto: ubicacionLimpia || "A confirmar",
+                cupoMaximo: cupoNum,
+                visibilidad: form.visibilidad,
+                modoIngreso:
+                    form.visibilidad === "PUBLICO" ? form.modoIngreso : "LIBRE",
+                descripcion: descripcionLimpia || null,
+            });
             onNavigate("detalle-partido", { eventoId });
         } catch (err) {
             errorMsg = err.message;
@@ -139,17 +182,25 @@
                 <form onsubmit={handleGuardarCambios} class="space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="md:col-span-2">
-                            <label
-                                for="edit-titulo"
-                                class="block text-sm font-semibold text-slate-700 mb-1"
-                            >
-                                Título del partido
-                            </label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label
+                                    for="edit-titulo"
+                                    class="block text-sm font-semibold text-slate-700"
+                                >
+                                    Título del partido
+                                </label>
+                                <span class="text-xs text-slate-500">
+                                    {form.titulo.length}/{LIMITES.tituloEvento
+                                        .max}
+                                </span>
+                            </div>
                             <input
                                 id="edit-titulo"
                                 type="text"
                                 bind:value={form.titulo}
                                 required
+                                minlength={LIMITES.tituloEvento.min}
+                                maxlength={LIMITES.tituloEvento.max}
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
@@ -178,6 +229,7 @@
                             <input
                                 id="edit-fecha"
                                 type="date"
+                                min={fechaMinima}
                                 bind:value={form.fecha}
                                 required
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -194,6 +246,7 @@
                             <input
                                 id="edit-hora"
                                 type="time"
+                                min={horaMinima}
                                 bind:value={form.hora}
                                 required
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -210,8 +263,8 @@
                             <input
                                 id="edit-cupo"
                                 type="number"
-                                min="2"
-                                max="40"
+                                min={LIMITES.cupoEvento.min}
+                                max={LIMITES.cupoEvento.max}
                                 bind:value={form.cupoMaximo}
                                 required
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -228,6 +281,7 @@
                             <input
                                 id="edit-ubicacion"
                                 type="text"
+                                maxlength={LIMITES.ubicacionEvento.max}
                                 bind:value={form.ubicacionTexto}
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
@@ -245,12 +299,12 @@
                                 bind:value={form.visibilidad}
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
-                                <option value="PUBLICO"
-                                    >Público (visible en Explorar)</option
-                                >
-                                <option value="PRIVADO"
-                                    >Privado (solo con invitación)</option
-                                >
+                                <option value="PUBLICO">
+                                    Público (visible en Explorar)
+                                </option>
+                                <option value="PRIVADO">
+                                    Privado (solo con invitación)
+                                </option>
                             </select>
                         </div>
 
@@ -267,27 +321,34 @@
                                     bind:value={form.modoIngreso}
                                     class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 >
-                                    <option value="LIBRE"
-                                        >Ingreso Libre (se suman directo)</option
-                                    >
-                                    <option value="CON_APROBACION"
-                                        >Con Aprobación del Organizador</option
-                                    >
+                                    <option value="LIBRE">
+                                        Ingreso Libre (se suman directo)
+                                    </option>
+                                    <option value="CON_APROBACION">
+                                        Con Aprobación del Organizador
+                                    </option>
                                 </select>
                             </div>
                         {/if}
                     </div>
 
                     <div>
-                        <label
-                            for="edit-desc"
-                            class="block text-sm font-semibold text-slate-700 mb-1"
-                        >
-                            Notas o Descripción
-                        </label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label
+                                for="edit-desc"
+                                class="block text-sm font-semibold text-slate-700"
+                            >
+                                Notas o Descripción
+                            </label>
+                            <span class="text-xs text-slate-500">
+                                {form.descripcion.length}/{LIMITES
+                                    .descripcionEvento.max}
+                            </span>
+                        </div>
                         <textarea
                             id="edit-desc"
                             rows="2"
+                            maxlength={LIMITES.descripcionEvento.max}
                             bind:value={form.descripcion}
                             class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                         ></textarea>
@@ -311,11 +372,9 @@
                                 class="bi bi-check-circle-fill"
                                 aria-hidden="true"
                             ></i>
-                            <span
-                                >{guardando
-                                    ? "Guardando..."
-                                    : "Guardar Cambios"}</span
-                            >
+                            <span>
+                                {guardando ? "Guardando..." : "Guardar Cambios"}
+                            </span>
                         </button>
                     </div>
                 </form>

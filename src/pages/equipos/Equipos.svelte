@@ -4,6 +4,12 @@
     import TarjetaEquipo from "../../components/equipos/TarjetaEquipo.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
     import { equiposApi, amistadesApi } from "../../lib/api.js";
+    import {
+        LIMITES,
+        limpiarTexto,
+        obtenerFechaLocalHoy,
+        obtenerHoraLocalActual,
+    } from "../../lib/validations.js";
 
     let { onNavigate = () => {}, initialTab = "mios" } = $props();
 
@@ -28,6 +34,11 @@
     let horaDesafio = $state("21:00");
     let ubicacionDesafio = $state("");
     let mensajeDesafio = $state("");
+
+    const fechaMinima = obtenerFechaLocalHoy();
+    let horaMinima = $derived(
+        fechaDesafio === fechaMinima ? obtenerHoraLocalActual() : undefined,
+    );
 
     let misEquiposComoCapitan = $derived(
         misEquipos.filter((e) => e.soyCapitan),
@@ -163,18 +174,24 @@
             !horaDesafio
         )
             return;
+
         errorMsg = "";
+        const fechaHoraObj = new Date(`${fechaDesafio}T${horaDesafio}`);
+        if (fechaHoraObj <= new Date()) {
+            errorMsg =
+                "La fecha y hora propuestas del desafío deben ser futuras.";
+            return;
+        }
+
         procesando = true;
         try {
-            const fechaHoraIso = new Date(
-                `${fechaDesafio}T${horaDesafio}`,
-            ).toISOString();
             const res = await equiposApi.enviarDesafio({
                 equipoRetadorId,
                 equipoRivalId: rivalADesafiar.id,
-                fechaHoraPropuesta: fechaHoraIso,
-                ubicacionPropuesta: ubicacionDesafio || "A convenir",
-                mensaje: mensajeDesafio || null,
+                fechaHoraPropuesta: fechaHoraObj.toISOString(),
+                ubicacionPropuesta:
+                    limpiarTexto(ubicacionDesafio) || "A convenir",
+                mensaje: limpiarTexto(mensajeDesafio) || null,
             });
             mostrarExito(res.message || "¡Desafío enviado!");
             rivalADesafiar = null;
@@ -392,9 +409,9 @@
                                         class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"
                                     >
                                         {#each misEquiposComoCapitan as me (me.id)}
-                                            <option value={me.id}
-                                                >{me.nombre} ({me.deporte})</option
-                                            >
+                                            <option value={me.id}>
+                                                {me.nombre} ({me.deporte})
+                                            </option>
                                         {/each}
                                     </select>
                                 </div>
@@ -409,6 +426,7 @@
                                     <input
                                         id="des-fecha"
                                         type="date"
+                                        min={fechaMinima}
                                         bind:value={fechaDesafio}
                                         required
                                         class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"
@@ -425,6 +443,7 @@
                                     <input
                                         id="des-hora"
                                         type="time"
+                                        min={horaMinima}
                                         bind:value={horaDesafio}
                                         required
                                         class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"
@@ -443,6 +462,7 @@
                                     <input
                                         id="des-lugar"
                                         type="text"
+                                        maxlength={LIMITES.ubicacionDesafio.max}
                                         bind:value={ubicacionDesafio}
                                         placeholder="Ej: Complejo El Monumental"
                                         class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"
@@ -459,6 +479,7 @@
                                     <input
                                         id="des-msg"
                                         type="text"
+                                        maxlength={LIMITES.mensajeDesafio.max}
                                         bind:value={mensajeDesafio}
                                         placeholder="Ej: ¿Sale amistoso este jueves?"
                                         class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"

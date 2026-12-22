@@ -1,4 +1,6 @@
 <script>
+    import { LIMITES } from "../../lib/validations.js";
+
     let {
         id,
         label,
@@ -26,7 +28,8 @@
             bind:value
             {autocomplete}
             required
-            minlength="6"
+            minlength={LIMITES.password.min}
+            maxlength={LIMITES.password.max}
             placeholder="••••••••"
             aria-invalid={invalido}
             aria-describedby={descripcionId}

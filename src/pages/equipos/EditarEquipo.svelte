@@ -3,6 +3,7 @@
     import PageHeader from "../../components/PageHeader.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
     import { equiposApi } from "../../lib/api.js";
+    import { LIMITES, PATRONES, limpiarTexto } from "../../lib/validations.js";
 
     let { equipoId = "", onNavigate = () => {} } = $props();
 
@@ -90,13 +91,34 @@
     async function handleSubmit(e) {
         e.preventDefault();
         errorMsg = "";
+
+        const nombreLimpio = limpiarTexto(nombre);
+        const siglaLimpia = sigla.trim().toUpperCase();
+        const localidadLimpia = limpiarTexto(localidad);
+
+        if (
+            nombreLimpio.length < LIMITES.nombreEquipo.min ||
+            nombreLimpio.length > LIMITES.nombreEquipo.max
+        ) {
+            errorMsg = `El nombre del equipo debe tener entre ${LIMITES.nombreEquipo.min} y ${LIMITES.nombreEquipo.max} caracteres.`;
+            return;
+        }
+        if (
+            siglaLimpia.length < LIMITES.siglaEquipo.min ||
+            siglaLimpia.length > LIMITES.siglaEquipo.max ||
+            !PATRONES.sigla.test(siglaLimpia)
+        ) {
+            errorMsg = `La sigla debe tener entre ${LIMITES.siglaEquipo.min} y ${LIMITES.siglaEquipo.max} letras o números, sin espacios.`;
+            return;
+        }
+
         guardando = true;
         try {
             await equiposApi.actualizarDisponibilidad(equipoId, {
-                nombre: nombre.trim(),
-                sigla: sigla.trim().toUpperCase(),
+                nombre: nombreLimpio,
+                sigla: siglaLimpia,
                 deporte,
-                localidad: localidad.trim() || null,
+                localidad: localidadLimpia || null,
                 buscandoRival,
                 nivel,
                 diasDisponibles: diasSeleccionados.join(", "),
@@ -157,18 +179,23 @@
                 <form onsubmit={handleSubmit} class="space-y-5">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="md:col-span-2">
-                            <label
-                                for="eq-nombre"
-                                class="block text-sm font-semibold text-slate-700 mb-1"
-                            >
-                                Nombre del Equipo *
-                            </label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label
+                                    for="eq-nombre"
+                                    class="block text-sm font-semibold text-slate-700"
+                                >
+                                    Nombre del Equipo *
+                                </label>
+                                <span class="text-xs text-slate-500">
+                                    {nombre.length}/{LIMITES.nombreEquipo.max}
+                                </span>
+                            </div>
                             <input
                                 id="eq-nombre"
                                 type="text"
                                 required
-                                minlength="2"
-                                maxlength="60"
+                                minlength={LIMITES.nombreEquipo.min}
+                                maxlength={LIMITES.nombreEquipo.max}
                                 bind:value={nombre}
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"
                             />
@@ -185,8 +212,8 @@
                                 id="eq-sigla"
                                 type="text"
                                 required
-                                minlength="2"
-                                maxlength="4"
+                                minlength={LIMITES.siglaEquipo.min}
+                                maxlength={LIMITES.siglaEquipo.max}
                                 bind:value={sigla}
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm uppercase"
                             />
@@ -232,6 +259,7 @@
                             <input
                                 id="eq-localidad"
                                 type="text"
+                                maxlength={LIMITES.localidad.max}
                                 bind:value={localidad}
                                 placeholder="Ej: San Luis Capital"
                                 class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"
@@ -330,11 +358,9 @@
                         >
                             <i class="bi bi-check2-circle" aria-hidden="true"
                             ></i>
-                            <span
-                                >{guardando
-                                    ? "Guardando..."
-                                    : "Guardar Cambios"}</span
-                            >
+                            <span>
+                                {guardando ? "Guardando..." : "Guardar Cambios"}
+                            </span>
                         </button>
                     </div>
                 </form>

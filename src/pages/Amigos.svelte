@@ -1,6 +1,7 @@
 <script>
     import Navbar from "../components/Navbar.svelte";
     import { amistadesApi } from "../lib/api.js";
+    import { LIMITES } from "../lib/validations.js";
 
     let { onNavigate = () => {} } = $props();
 
@@ -194,6 +195,7 @@
                         <input
                             id="input-amigo-directo"
                             type="text"
+                            maxlength={LIMITES.contacto.max}
                             bind:value={contactoAmigoDirecto}
                             required
                             placeholder="tuamigo@email.com o teléfono..."
@@ -225,6 +227,8 @@
                         <input
                             id="input-buscar-jugador"
                             type="text"
+                            minlength={LIMITES.busquedaUsuario.min}
+                            maxlength={LIMITES.busquedaUsuario.max}
                             bind:value={busquedaQuery}
                             placeholder="Nombre, apellido o apodo..."
                             class="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -296,9 +300,9 @@
                             class="bi bi-clock-history text-amber-500"
                             aria-hidden="true"
                         ></i>
-                        <span
-                            >Solicitudes de Amistad Recibidas ({solicitudesRecibidas.length})</span
-                        >
+                        <span>
+                            Solicitudes de Amistad Recibidas ({solicitudesRecibidas.length})
+                        </span>
                     </h2>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {#each solicitudesRecibidas as s (s.amistadId)}
@@ -454,10 +458,10 @@
                                         class="bi bi-clock-history"
                                         aria-hidden="true"
                                     ></i>
-                                    <span
-                                        >{env.otroUsuario.nombre}
-                                        {env.otroUsuario.apellido}</span
-                                    >
+                                    <span>
+                                        {env.otroUsuario.nombre}
+                                        {env.otroUsuario.apellido}
+                                    </span>
                                     <button
                                         type="button"
                                         onclick={() =>

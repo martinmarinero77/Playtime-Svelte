@@ -4,6 +4,7 @@
     import TarjetaPartido from "../../components/partidos/TarjetaPartido.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
     import { eventosApi } from "../../lib/api.js";
+    import { LIMITES, limpiarTexto } from "../../lib/validations.js";
 
     let { onNavigate = () => {}, initialTab = "mios" } = $props();
 
@@ -178,8 +179,9 @@
                 diasDisponibles: diasSeleccionados.join(", "),
                 horaDesde,
                 horaHasta,
-                notaDisponibilidad,
+                notaDisponibilidad: limpiarTexto(notaDisponibilidad),
             };
+
             const res = await eventosApi.actualizarMiDisponibilidad(payload);
             mostrarExito(res.message || "Disponibilidad actualizada");
             mostrarFormDisponibilidad = false;
@@ -313,9 +315,9 @@
                                 class="bi bi-bell-fill text-amber-500"
                                 aria-hidden="true"
                             ></i>
-                            <span
-                                >Invitaciones Pendientes ({misInvitaciones.length})</span
-                            >
+                            <span>
+                                Invitaciones Pendientes ({misInvitaciones.length})
+                            </span>
                         </h2>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {#each misInvitaciones as inv (inv.id)}
@@ -323,18 +325,18 @@
                                     class="pt-card p-4 border-l-4 border-l-amber-500 space-y-3"
                                 >
                                     <div>
-                                        <span class="sport-tag"
-                                            >{inv.deporte}</span
-                                        >
+                                        <span class="sport-tag">
+                                            {inv.deporte}
+                                        </span>
                                         <h3
                                             class="font-bold text-slate-900 text-base mt-1.5"
                                         >
                                             {inv.titulo}
                                         </h3>
                                         <p class="text-xs text-slate-600 mt-1">
-                                            Te invitó <strong
-                                                >{inv.organizadorNombre}</strong
-                                            >
+                                            Te invitó <strong>
+                                                {inv.organizadorNombre}
+                                            </strong>
                                             · {formatearFecha(inv.fechaHora)}
                                         </p>
                                     </div>
@@ -640,15 +642,25 @@
                                 </div>
 
                                 <div>
-                                    <label
-                                        for="disp-nota"
-                                        class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1"
+                                    <div
+                                        class="flex items-center justify-between mb-1"
                                     >
-                                        Puesto o Nota breve
-                                    </label>
+                                        <label
+                                            for="disp-nota"
+                                            class="block text-xs font-bold uppercase tracking-wider text-slate-500"
+                                        >
+                                            Puesto o Nota breve
+                                        </label>
+                                        <span class="text-xs text-slate-500">
+                                            {notaDisponibilidad.length}/{LIMITES
+                                                .notaDisponibilidad.max}
+                                        </span>
+                                    </div>
                                     <input
                                         id="disp-nota"
                                         type="text"
+                                        maxlength={LIMITES.notaDisponibilidad
+                                            .max}
                                         bind:value={notaDisponibilidad}
                                         placeholder="Ej: Juego de arquero o defensor"
                                         class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -719,8 +731,9 @@
                                                 {#if j.apodo}
                                                     <span
                                                         class="text-slate-500 font-normal text-sm"
-                                                        >({j.apodo})</span
                                                     >
+                                                        ({j.apodo})
+                                                    </span>
                                                 {/if}
                                             </h3>
                                             <p class="text-xs text-slate-500">
@@ -739,22 +752,21 @@
                                             class="bi bi-trophy-fill text-blue-600"
                                             aria-hidden="true"
                                         ></i>
-                                        <span
-                                            ><strong>Deportes:</strong>
-                                            {j.deportesDisponibles ||
-                                                "Todos"}</span
-                                        >
+                                        <span>
+                                            <strong>Deportes:</strong>
+                                            {j.deportesDisponibles || "Todos"}
+                                        </span>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <i
                                             class="bi bi-calendar-week-fill text-emerald-600"
                                             aria-hidden="true"
                                         ></i>
-                                        <span
-                                            ><strong>Días:</strong>
+                                        <span>
+                                            <strong>Días:</strong>
                                             {j.diasDisponibles ||
-                                                "Cualquier día"}</span
-                                        >
+                                                "Cualquier día"}
+                                        </span>
                                     </div>
                                     {#if j.horaDesde || j.horaHasta}
                                         <div class="flex items-center gap-2">
@@ -762,11 +774,11 @@
                                                 class="bi bi-clock-fill text-amber-500"
                                                 aria-hidden="true"
                                             ></i>
-                                            <span
-                                                ><strong>Horario:</strong>
+                                            <span>
+                                                <strong>Horario:</strong>
                                                 {j.horaDesde || "00:00"} a {j.horaHasta ||
-                                                    "23:59"} hs</span
-                                            >
+                                                    "23:59"} hs
+                                            </span>
                                         </div>
                                     {/if}
                                     {#if j.notaDisponibilidad}

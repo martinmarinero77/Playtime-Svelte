@@ -2,6 +2,12 @@
     import AuthLayout from "../components/auth/AuthLayout.svelte";
     import CampoPassword from "../components/auth/CampoPassword.svelte";
     import { authApi } from "../lib/api.js";
+    import {
+        LIMITES,
+        PATRONES,
+        limpiarTexto,
+        validarPasswordRegistro,
+    } from "../lib/validations.js";
 
     let { onNavigate = () => {} } = $props();
 
@@ -51,16 +57,39 @@
         errorMsg = "";
         intentoEnviar = true;
 
-        if (
-            !form.nombre.trim() ||
-            !form.apellido.trim() ||
-            !form.email.trim()
-        ) {
+        const nombre = limpiarTexto(form.nombre);
+        const apellido = limpiarTexto(form.apellido);
+        const email = form.email.trim();
+        const telefono = limpiarTexto(form.telefono);
+        const direccion = limpiarTexto(form.direccion);
+        const localidad = limpiarTexto(form.localidad);
+        const provincia = limpiarTexto(form.provincia);
+
+        if (!nombre || !apellido || !email) {
             errorMsg = "Completá tu nombre, apellido y correo electrónico.";
             return;
         }
-        if (password.length < 6) {
-            errorMsg = "La contraseña debe tener al menos 6 caracteres.";
+        if (!PATRONES.soloLetras.test(nombre)) {
+            errorMsg = "El nombre solo puede contener letras y espacios.";
+            return;
+        }
+        if (!PATRONES.soloLetras.test(apellido)) {
+            errorMsg = "El apellido solo puede contener letras y espacios.";
+            return;
+        }
+        if (!PATRONES.email.test(email)) {
+            errorMsg = "El correo electrónico no tiene un formato válido.";
+            return;
+        }
+        if (telefono && !PATRONES.telefono.test(telefono)) {
+            errorMsg =
+                "El teléfono solo puede contener números, espacios y los símbolos + - ( ).";
+            return;
+        }
+
+        const errorPass = validarPasswordRegistro(password);
+        if (errorPass) {
+            errorMsg = errorPass;
             return;
         }
         if (!coinciden) {
@@ -76,14 +105,14 @@
         cargando = true;
         try {
             await authApi.registrar({
-                nombre: form.nombre.trim(),
-                apellido: form.apellido.trim(),
-                email: form.email.trim(),
+                nombre,
+                apellido,
+                email,
                 password,
-                telefono: form.telefono.trim() || null,
-                direccion: form.direccion.trim() || null,
-                localidad: form.localidad.trim() || null,
-                provincia: form.provincia.trim() || null,
+                telefono: telefono || null,
+                direccion: direccion || null,
+                localidad: localidad || null,
+                provincia: provincia || null,
             });
             registrado = true;
         } catch (err) {
@@ -113,6 +142,7 @@
         autocomplete = "off",
         placeholder = "",
         obligatorio = false,
+        maxlength = undefined,
     } = {},
 )}
     <div>
@@ -124,8 +154,8 @@
                     class="text-red-700"
                     aria-hidden="true"
                 >
-                    *</span
-                >{/if}
+                    *
+                </span>{/if}
         </label>
         <div class="relative">
             {#if icono}
@@ -139,6 +169,7 @@
                 type={tipo}
                 bind:value={form[clave]}
                 required={obligatorio}
+                {maxlength}
                 {autocomplete}
                 {placeholder}
                 aria-invalid={obligatorio &&
@@ -220,12 +251,14 @@
                         autocomplete: "given-name",
                         placeholder: "Juan",
                         obligatorio: true,
+                        maxlength: LIMITES.nombre.max,
                     })}
                     {@render campo("apellido", "Apellido", {
                         icono: "bi-person",
                         autocomplete: "family-name",
                         placeholder: "Pérez",
                         obligatorio: true,
+                        maxlength: LIMITES.apellido.max,
                     })}
                     {@render campo("email", "Correo electrónico", {
                         tipo: "email",
@@ -233,12 +266,14 @@
                         autocomplete: "email",
                         placeholder: "tu@email.com",
                         obligatorio: true,
+                        maxlength: LIMITES.email.max,
                     })}
                     {@render campo("telefono", "Teléfono", {
                         tipo: "tel",
                         icono: "bi-telephone",
                         autocomplete: "tel",
                         placeholder: "+54 9 266 123-4567",
+                        maxlength: LIMITES.telefono.max,
                     })}
                 </div>
             </fieldset>
@@ -256,7 +291,8 @@
                             label="Contraseña *"
                             bind:value={password}
                             autocomplete="new-password"
-                            invalido={intentoEnviar && password.length < 6}
+                            invalido={intentoEnviar &&
+                                Boolean(validarPasswordRegistro(password))}
                             descripcionId="reg-password-ayuda"
                         />
                         <div class="flex gap-1" aria-hidden="true">
@@ -274,8 +310,8 @@
                             class="text-xs text-slate-600"
                             aria-live="polite"
                         >
-                            Seguridad: <strong>{nivel.texto}</strong> · mínimo 6
-                            caracteres
+                            Seguridad: <strong>{nivel.texto}</strong> · mín. 6 caracteres,
+                            mayúscula, minúscula y número
                         </p>
                     </div>
 
@@ -318,12 +354,12 @@
                 <summary
                     class="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer rounded-xl text-sm font-semibold text-slate-700 list-none"
                 >
-                    <span
-                        ><i
+                    <span>
+                        <i
                             class="bi bi-geo-alt text-blue-700"
                             aria-hidden="true"
-                        ></i> Agregar ubicación (opcional)</span
-                    >
+                        ></i> Agregar ubicación (opcional)
+                    </span>
                     <i
                         class="bi bi-chevron-down transition-transform group-open:rotate-180"
                         aria-hidden="true"
@@ -333,14 +369,17 @@
                     {@render campo("direccion", "Dirección", {
                         autocomplete: "street-address",
                         placeholder: "Av. Illia 123",
+                        maxlength: LIMITES.direccion.max,
                     })}
                     {@render campo("localidad", "Localidad", {
                         autocomplete: "address-level2",
                         placeholder: "San Luis",
+                        maxlength: LIMITES.localidad.max,
                     })}
                     {@render campo("provincia", "Provincia", {
                         autocomplete: "address-level1",
                         placeholder: "San Luis",
+                        maxlength: LIMITES.provincia.max,
                     })}
                 </div>
             </details>

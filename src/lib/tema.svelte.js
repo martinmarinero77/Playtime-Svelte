@@ -9,7 +9,8 @@ function detectarTemaInicial() {
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
 }
 
-let oscuro = $state(detectarTemaInicial());
+const temaInicial = detectarTemaInicial();
+let oscuro = $state(temaInicial);
 
 function aplicarAtributoDom(esOscuro) {
     if (typeof document === "undefined") return;
@@ -17,7 +18,7 @@ function aplicarAtributoDom(esOscuro) {
 }
 
 // Aplicamos el tema apenas se importa el módulo
-aplicarAtributoDom(oscuro);
+aplicarAtributoDom(temaInicial);
 
 export function toggleTema() {
     oscuro = !oscuro;

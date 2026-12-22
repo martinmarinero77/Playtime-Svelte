@@ -2,6 +2,7 @@
     import AuthLayout from "../components/auth/AuthLayout.svelte";
     import CampoPassword from "../components/auth/CampoPassword.svelte";
     import { authApi, guardarSesion } from "../lib/api.js";
+    import { LIMITES, PATRONES } from "../lib/validations.js";
 
     let { onNavigate = () => {} } = $props();
 
@@ -15,14 +16,23 @@
         e.preventDefault();
         errorMsg = "";
 
-        if (!email.trim() || !password) {
+        const emailLimpio = email.trim();
+        if (!emailLimpio || !password) {
             errorMsg = "Completá tu correo y tu contraseña.";
+            return;
+        }
+        if (!PATRONES.email.test(emailLimpio)) {
+            errorMsg = "Ingresá un correo electrónico válido.";
+            return;
+        }
+        if (password.length < LIMITES.password.min) {
+            errorMsg = `La contraseña debe tener al menos ${LIMITES.password.min} caracteres.`;
             return;
         }
 
         cargando = true;
         try {
-            const res = await authApi.login({ email: email.trim(), password });
+            const res = await authApi.login({ email: emailLimpio, password });
             guardarSesion(res.data, recordarme);
             // R-27: navegamos al instante, sin setTimeout que haya que limpiar
             onNavigate("home");
@@ -89,9 +99,11 @@
                     type="email"
                     bind:value={email}
                     required
+                    maxlength={LIMITES.email.max}
                     autocomplete="email"
                     placeholder="tu@email.com"
-                    aria-invalid={Boolean(errorMsg) && !email.trim()}
+                    aria-invalid={Boolean(errorMsg) &&
+                        (!email.trim() || !PATRONES.email.test(email.trim()))}
                     class="pt-input pl-10"
                 />
             </div>

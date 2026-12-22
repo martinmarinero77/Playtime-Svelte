@@ -1,4 +1,6 @@
 <script>
+    import { LIMITES } from "../lib/validations.js";
+
     let {
         titulo = "Enviar Invitación",
         textoBotonInvitar = "Invitar",
@@ -68,9 +70,9 @@
                             : ''}"
                     >
                         <i class="bi bi-broadcast" aria-hidden="true"></i>
-                        <span
-                            >Jugadores Disponibles ({jugadoresDisponibles.length})</span
-                        >
+                        <span>
+                            Jugadores Disponibles ({jugadoresDisponibles.length})
+                        </span>
                     </button>
                     <button
                         type="button"
@@ -225,6 +227,7 @@
                     <input
                         id="input-contacto-invitar"
                         type="text"
+                        maxlength={LIMITES.contacto.max}
                         bind:value={contactoInvitar}
                         required
                         placeholder={placeholderContacto}
@@ -253,9 +256,9 @@
                     class="bi bi-person-check-fill text-amber-500"
                     aria-hidden="true"
                 ></i>
-                <span
-                    >Solicitudes para unirse ({solicitudesIngreso.length})</span
-                >
+                <span>
+                    Solicitudes para unirse ({solicitudesIngreso.length})
+                </span>
             </h2>
 
             {#if solicitudesIngreso.length === 0}
@@ -304,9 +307,9 @@
             >
                 <i class="bi bi-clock-history text-blue-600" aria-hidden="true"
                 ></i>
-                <span
-                    >Invitados pendientes de respuesta ({invitadosPendientes.length})</span
-                >
+                <span>
+                    Invitados pendientes de respuesta ({invitadosPendientes.length})
+                </span>
             </h2>
 
             {#if invitadosPendientes.length === 0}

@@ -3,6 +3,12 @@
     import PageHeader from "../../components/PageHeader.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
     import { eventosApi } from "../../lib/api.js";
+    import {
+        LIMITES,
+        limpiarTexto,
+        obtenerFechaLocalHoy,
+        obtenerHoraLocalActual,
+    } from "../../lib/validations.js";
 
     let { onNavigate = () => {} } = $props();
 
@@ -19,16 +25,6 @@
     let procesando = $state(false);
     let errorMsg = $state("");
 
-    function obtenerFechaLocalHoy() {
-        const ahora = new Date();
-        const offsetMs = ahora.getTimezoneOffset() * 60000;
-        return new Date(ahora.getTime() - offsetMs).toISOString().slice(0, 10);
-    }
-
-    function obtenerHoraLocalActual() {
-        return new Date().toTimeString().slice(0, 5); // "HH:mm"
-    }
-
     const fechaMinima = obtenerFechaLocalHoy();
 
     let horaMinima = $derived(
@@ -39,8 +35,27 @@
         e.preventDefault();
         errorMsg = "";
 
-        if (!titulo.trim() || !fecha || !hora) {
+        const tituloLimpio = limpiarTexto(titulo);
+        const ubicacionLimpia = limpiarTexto(ubicacionTexto);
+        const descripcionLimpia = limpiarTexto(descripcion);
+        const cupoNum = Number(cupoMaximo);
+
+        if (!tituloLimpio || !fecha || !hora) {
             errorMsg = "Completá el título, la fecha y la hora del partido.";
+            return;
+        }
+        if (
+            tituloLimpio.length < LIMITES.tituloEvento.min ||
+            tituloLimpio.length > LIMITES.tituloEvento.max
+        ) {
+            errorMsg = `El título debe tener entre ${LIMITES.tituloEvento.min} y ${LIMITES.tituloEvento.max} caracteres.`;
+            return;
+        }
+        if (
+            cupoNum < LIMITES.cupoEvento.min ||
+            cupoNum > LIMITES.cupoEvento.max
+        ) {
+            errorMsg = `El cupo debe estar entre ${LIMITES.cupoEvento.min} y ${LIMITES.cupoEvento.max} jugadores.`;
             return;
         }
 
@@ -55,17 +70,16 @@
         try {
             const fechaHoraIso = fechaHoraObj.toISOString();
             const res = await eventosApi.crear({
-                titulo: titulo.trim(),
-                descripcion: descripcion.trim() || null,
+                titulo: tituloLimpio,
+                descripcion: descripcionLimpia || null,
                 deporte,
                 fechaHora: fechaHoraIso,
-                ubicacionTexto: ubicacionTexto.trim() || "A confirmar",
-                cupoMaximo: Number(cupoMaximo),
+                ubicacionTexto: ubicacionLimpia || "A confirmar",
+                cupoMaximo: cupoNum,
                 visibilidad,
                 modoIngreso: visibilidad === "PUBLICO" ? modoIngreso : "LIBRE",
             });
 
-            // Al crear el partido, vamos directo a la vista de ese partido para armar equipos e invitar
             onNavigate("detalle-partido", { eventoId: res.data.id });
         } catch (err) {
             errorMsg = err.message;
@@ -113,17 +127,24 @@
             <form onsubmit={handleCrearEvento} class="pt-card p-6 space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="md:col-span-2">
-                        <label
-                            for="ev-titulo"
-                            class="block font-semibold text-sm text-slate-700 mb-1.5"
-                        >
-                            Título del Partido *
-                        </label>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label
+                                for="ev-titulo"
+                                class="block font-semibold text-sm text-slate-700"
+                            >
+                                Título del Partido *
+                            </label>
+                            <span class="text-xs text-slate-500">
+                                {titulo.length}/{LIMITES.tituloEvento.max}
+                            </span>
+                        </div>
                         <input
                             id="ev-titulo"
                             type="text"
                             bind:value={titulo}
                             required
+                            minlength={LIMITES.tituloEvento.min}
+                            maxlength={LIMITES.tituloEvento.max}
                             placeholder="Ej: Fútbol 5 de los jueves en El Monumental"
                             class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
@@ -152,8 +173,8 @@
                         <input
                             id="ev-cupo"
                             type="number"
-                            min="2"
-                            max="50"
+                            min={LIMITES.cupoEvento.min}
+                            max={LIMITES.cupoEvento.max}
                             bind:value={cupoMaximo}
                             required
                             class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -204,6 +225,7 @@
                         <input
                             id="ev-ubicacion"
                             type="text"
+                            maxlength={LIMITES.ubicacionEvento.max}
                             bind:value={ubicacionTexto}
                             placeholder="Ej: Complejo El Monumental (o a definir)"
                             class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -222,12 +244,12 @@
                             bind:value={visibilidad}
                             class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
-                            <option value="PUBLICO"
-                                >Público (visible para la comunidad)</option
-                            >
-                            <option value="PRIVADO"
-                                >Privado (solo por invitación)</option
-                            >
+                            <option value="PUBLICO">
+                                Público (visible para la comunidad)
+                            </option>
+                            <option value="PRIVADO">
+                                Privado (solo por invitación)
+                            </option>
                         </select>
                     </div>
 
@@ -244,26 +266,33 @@
                                 bind:value={modoIngreso}
                                 class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
-                                <option value="LIBRE"
-                                    >Ingreso libre (se suman directo)</option
-                                >
-                                <option value="CON_APROBACION"
-                                    >Con aprobación del organizador</option
-                                >
+                                <option value="LIBRE">
+                                    Ingreso libre (se suman directo)
+                                </option>
+                                <option value="CON_APROBACION">
+                                    Con aprobación del organizador
+                                </option>
                             </select>
                         </div>
                     {/if}
 
                     <div class="md:col-span-2">
-                        <label
-                            for="ev-desc"
-                            class="block font-semibold text-sm text-slate-700 mb-1.5"
-                        >
-                            Notas / Descripción (opcional)
-                        </label>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label
+                                for="ev-desc"
+                                class="block font-semibold text-sm text-slate-700"
+                            >
+                                Notas / Descripción (opcional)
+                            </label>
+                            <span class="text-xs text-slate-500">
+                                {descripcion.length}/{LIMITES.descripcionEvento
+                                    .max}
+                            </span>
+                        </div>
                         <textarea
                             id="ev-desc"
                             rows="3"
+                            maxlength={LIMITES.descripcionEvento.max}
                             bind:value={descripcion}
                             placeholder="Ej: Llevar camiseta clara y oscura, llegar 10 minutos antes..."
                             class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -288,11 +317,11 @@
                     >
                         <i class="bi bi-check-circle-fill" aria-hidden="true"
                         ></i>
-                        <span
-                            >{procesando
+                        <span>
+                            {procesando
                                 ? "Creando partido..."
-                                : "Crear Partido y Armar Equipos"}</span
-                        >
+                                : "Crear Partido y Armar Equipos"}
+                        </span>
                     </button>
                 </div>
             </form>
