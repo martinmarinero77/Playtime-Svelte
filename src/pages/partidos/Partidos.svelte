@@ -1,6 +1,7 @@
 <script>
     import Navbar from "../../components/Navbar.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
+    import SkeletonGrid from "../../components/SkeletonGrid.svelte";
     import TarjetaPartido from "../../components/partidos/TarjetaPartido.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
     import { eventosApi } from "../../lib/api.js";
@@ -16,6 +17,12 @@
     let procesandoAccion = $state(false);
     let errorMsg = $state("");
     let exitoMsg = $state("");
+
+    const cacheTabs = {
+        mios: false,
+        publicos: null,
+        disponibles: null,
+    };
 
     // Listas
     let misEventos = $state([]);
@@ -69,8 +76,16 @@
     }
 
     async function cargarTab(tab, deporte, signal) {
-        cargando = true;
+        const necesitaSkeleton =
+            (tab === "mios" && !cacheTabs.mios) ||
+            (tab === "publicos" && cacheTabs.publicos !== deporte) ||
+            (tab === "disponibles" && cacheTabs.disponibles !== deporte);
+
+        if (necesitaSkeleton) {
+            cargando = true;
+        }
         errorMsg = "";
+
         try {
             if (tab === "mios") {
                 const [resMios, resInv] = await Promise.all([
@@ -79,9 +94,11 @@
                 ]);
                 misEventos = resMios.data || [];
                 misInvitaciones = resInv.data || [];
+                cacheTabs.mios = true;
             } else if (tab === "publicos") {
                 const res = await eventosApi.listarPublicos(deporte, signal);
                 eventosPublicos = res.data || [];
+                cacheTabs.publicos = deporte;
             } else if (tab === "disponibles") {
                 const [resDisp, resMiDisp] = await Promise.all([
                     eventosApi.listarJugadoresDisponibles(deporte, signal),
@@ -90,6 +107,7 @@
                         .catch(() => ({ data: null })),
                 ]);
                 jugadoresDisponibles = resDisp.data || [];
+                cacheTabs.disponibles = deporte;
 
                 if (resMiDisp?.data) {
                     const d = resMiDisp.data;
@@ -116,7 +134,9 @@
                 errorMsg = err.message;
             }
         } finally {
-            cargando = false;
+            if (!signal?.aborted) {
+                cargando = false;
+            }
         }
     }
 
@@ -392,13 +412,11 @@
                     </h2>
 
                     {#if cargando}
-                        <div class="pt-card empty-state">
-                            <i class="bi bi-hourglass-split" aria-hidden="true"
-                            ></i>
-                            <p class="font-bold text-slate-700">
-                                Cargando tus partidos...
-                            </p>
-                        </div>
+                        <SkeletonGrid
+                            cantidad={4}
+                            variante="partido"
+                            etiqueta="Cargando tus partidos..."
+                        />
                     {:else if misEventos.length === 0}
                         <div class="pt-card empty-state">
                             <i class="bi bi-calendar-x" aria-hidden="true"></i>
@@ -448,12 +466,11 @@
                 />
 
                 {#if cargando}
-                    <div class="pt-card empty-state">
-                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                        <h2 class="font-bold text-slate-800">
-                            Buscando partidos públicos...
-                        </h2>
-                    </div>
+                    <SkeletonGrid
+                        cantidad={4}
+                        variante="partido"
+                        etiqueta="Buscando partidos públicos..."
+                    />
                 {:else if eventosPublicos.length === 0}
                     <div class="pt-card empty-state">
                         <i class="bi bi-calendar-x" aria-hidden="true"></i>
@@ -692,12 +709,11 @@
                 />
                 <!-- Lista pública de jugadores disponibles -->
                 {#if cargando}
-                    <div class="pt-card empty-state">
-                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                        <p class="font-bold text-slate-700">
-                            Cargando jugadores disponibles...
-                        </p>
-                    </div>
+                    <SkeletonGrid
+                        cantidad={4}
+                        variante="jugador"
+                        etiqueta="Cargando jugadores disponibles..."
+                    />
                 {:else if jugadoresDisponibles.length === 0}
                     <div class="pt-card empty-state">
                         <i class="bi bi-people" aria-hidden="true"></i>

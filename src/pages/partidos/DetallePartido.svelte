@@ -3,6 +3,7 @@
     import CuadroEquipo from "../../components/partidos/CuadroEquipo.svelte";
     import PanelInvitaciones from "../../components/PanelInvitaciones.svelte";
     import { eventosApi, amistadesApi } from "../../lib/api.js";
+    import SkeletonGrid from "../../components/SkeletonGrid.svelte";
 
     let { eventoId = "", onNavigate = () => {} } = $props();
 
@@ -69,8 +70,10 @@
         }, 4000);
     }
 
-    async function cargarPartido(id, signal) {
-        cargando = true;
+    async function cargarPartido(id, signal, silencioso = false) {
+        if (!silencioso) {
+            cargando = true;
+        }
         errorMsg = "";
         try {
             const [resDet, resAmigos, resDisp] = await Promise.all([
@@ -83,14 +86,14 @@
             eventoDetalle = resDet.data;
             amigos = resAmigos.data || [];
             jugadoresDisponibles = resDisp.data || [];
-            eventoDetalle = resDet.data;
-            amigos = resAmigos.data || [];
         } catch (err) {
             if (err.name !== "AbortError") {
                 errorMsg = err.message;
             }
         } finally {
-            cargando = false;
+            if (!signal?.aborted) {
+                cargando = false;
+            }
         }
     }
 
@@ -160,7 +163,7 @@
                 uid: uidAmigo,
             });
             mostrarExito(res.message || "Jugador invitado al partido");
-            await cargarPartido(eventoDetalle.id);
+            await cargarPartido(eventoDetalle.id, undefined, true);
         } catch (err) {
             errorMsg = err.message;
         } finally {
@@ -183,7 +186,7 @@
                 payload,
             );
             mostrarExito(res.message || "Invitación enviada");
-            await cargarPartido(eventoDetalle.id);
+            await cargarPartido(eventoDetalle.id, undefined, true);
             return true;
         } catch (err) {
             errorMsg = err.message;
@@ -221,7 +224,7 @@
         try {
             await eventosApi.expulsarJugador(eventoDetalle.id, jugadorUid);
             mostrarExito(`${nombre} fue eliminado del partido.`);
-            await cargarPartido(eventoDetalle.id);
+            await cargarPartido(eventoDetalle.id, undefined, true);
         } catch (err) {
             errorMsg = err.message;
         } finally {
@@ -330,11 +333,26 @@
         {/if}
 
         {#if cargando}
-            <div class="pt-card empty-state">
-                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                <h1 class="font-bold text-slate-800 text-lg">
-                    Cargando información del partido...
-                </h1>
+            <div
+                class="space-y-6"
+                role="status"
+                aria-busy="true"
+                aria-label="Cargando información del partido..."
+            >
+                <span class="sr-only">Cargando información del partido...</span>
+                <div aria-hidden="true" class="pt-card p-6 space-y-3">
+                    <div class="flex gap-2">
+                        <div class="pt-skeleton h-5 w-20 rounded-full"></div>
+                        <div class="pt-skeleton h-5 w-28 rounded-full"></div>
+                    </div>
+                    <div class="pt-skeleton h-7 w-2/3"></div>
+                    <div class="pt-skeleton h-4 w-1/2"></div>
+                </div>
+                <SkeletonGrid
+                    cantidad={2}
+                    variante="equipo"
+                    etiqueta="Cargando equipos del partido..."
+                />
             </div>
         {:else if !eventoDetalle}
             <div class="pt-card empty-state">
@@ -365,9 +383,9 @@
                         {eventoDetalle.titulo}
                     </h1>
                     <p class="text-sm text-blue-100/90 mt-1">
-                        Organiza: <strong
-                            >{eventoDetalle.organizadorNombre}</strong
-                        >
+                        Organiza: <strong>
+                            {eventoDetalle.organizadorNombre}
+                        </strong>
                         · {formatearFecha(eventoDetalle.fechaHora)}
                         · {eventoDetalle.ubicacionTexto || "Lugar a definir"}
                     </p>

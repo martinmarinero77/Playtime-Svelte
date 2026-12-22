@@ -29,6 +29,10 @@
     --pt-gray-700: #374151;
     --pt-gray-800: #1f2937;
 
+    /* Skeleton */
+    --pt-skeleton-base: #e2e8f0;
+    --pt-skeleton-shine: #f1f5f9;
+
     /* Radios */
     --pt-radius-sm: 8px;
     --pt-radius-md: 12px;
@@ -633,6 +637,9 @@ body {
     --pt-gray-700: #e2e8f0;
     --pt-gray-800: #f8fafc;
 
+    --pt-skeleton-base: #334155;
+    --pt-skeleton-shine: #475569;
+
     --pt-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
     --pt-shadow-md: 0 6px 14px rgba(0, 0, 0, 0.45);
     --pt-shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.55);
@@ -689,6 +696,35 @@ body {
 :root[data-theme="dark"] textarea:focus-visible {
     background-color: #0b1120;
     border-color: var(--pt-blue-light);
+}
+
+/* =====================================================
+   SKELETON LOADER ACCESIBLE (C-08 / C-21 / C-23)
+   ===================================================== */
+.pt-skeleton {
+    background-color: var(--pt-skeleton-base);
+    border-radius: var(--pt-radius-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .pt-skeleton {
+        background: linear-gradient(90deg,
+                var(--pt-skeleton-base) 25%,
+                var(--pt-skeleton-shine) 50%,
+                var(--pt-skeleton-base) 75%);
+        background-size: 200% 100%;
+        animation: pt-shimmer 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pt-shimmer {
+        0% {
+            background-position: 200% 0;
+        }
+
+        100% {
+            background-position: -200% 0;
+        }
+    }
 }
 
 /* C-21 / C-23: Respetar prefers-reduced-motion */

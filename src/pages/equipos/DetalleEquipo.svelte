@@ -8,6 +8,7 @@
         eventosApi,
         obtenerUsuarioActual,
     } from "../../lib/api.js";
+    import SkeletonGrid from "../../components/SkeletonGrid.svelte";
 
     let { equipoId = "", onNavigate = () => {} } = $props();
 
@@ -41,8 +42,10 @@
         }, 4000);
     }
 
-    async function cargarEquipo(id, signal) {
-        cargando = true;
+    async function cargarEquipo(id, signal, silencioso = false) {
+        if (!silencioso) {
+            cargando = true;
+        }
         errorMsg = "";
         try {
             const [resMios, resAmigos] = await Promise.all([
@@ -69,7 +72,9 @@
                 errorMsg = err.message;
             }
         } finally {
-            cargando = false;
+            if (!signal?.aborted) {
+                cargando = false;
+            }
         }
     }
 
@@ -80,7 +85,7 @@
         try {
             const res = await equiposApi.agregarMiembro(equipo.id, { uid });
             mostrarExito(res.message || "Jugador sumado al plantel");
-            await cargarEquipo(equipo.id);
+            await cargarEquipo(equipo.id, undefined, true);
         } catch (err) {
             errorMsg = err.message;
         } finally {
@@ -95,7 +100,7 @@
         try {
             const res = await equiposApi.agregarMiembro(equipo.id, { email });
             mostrarExito(res.message || "Jugador sumado al plantel");
-            await cargarEquipo(equipo.id);
+            await cargarEquipo(equipo.id, undefined, true);
             return true;
         } catch (err) {
             errorMsg = err.message;
@@ -123,7 +128,7 @@
                 return;
             }
             mostrarExito(`${nombre} fue removido del plantel`);
-            await cargarEquipo(equipo.id);
+            await cargarEquipo(equipo.id, undefined, true);
         } catch (err) {
             errorMsg = err.message;
         } finally {
@@ -197,11 +202,23 @@
         </div>
 
         {#if cargando}
-            <div class="pt-card empty-state">
-                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                <p class="font-bold text-slate-700">
-                    Cargando detalle del equipo...
-                </p>
+            <div
+                class="space-y-6"
+                role="status"
+                aria-busy="true"
+                aria-label="Cargando detalle del equipo..."
+            >
+                <span class="sr-only">Cargando detalle del equipo...</span>
+                <div aria-hidden="true" class="pt-card p-6 space-y-3">
+                    <div class="pt-skeleton h-4 w-48 rounded-full"></div>
+                    <div class="pt-skeleton h-7 w-2/3"></div>
+                    <div class="pt-skeleton h-4 w-1/2"></div>
+                </div>
+                <SkeletonGrid
+                    cantidad={4}
+                    variante="jugador"
+                    etiqueta="Cargando jugadores del plantel..."
+                />
             </div>
         {:else if !equipo}
             <div class="pt-card empty-state">

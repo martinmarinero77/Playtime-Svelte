@@ -1,9 +1,10 @@
 <script>
     import Navbar from "../../components/Navbar.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
+    import SkeletonGrid from "../../components/SkeletonGrid.svelte";
     import TarjetaEquipo from "../../components/equipos/TarjetaEquipo.svelte";
     import FiltroDeportes from "../../components/FiltroDeportes.svelte";
-    import { equiposApi, amistadesApi } from "../../lib/api.js";
+    import { equiposApi } from "../../lib/api.js";
     import {
         LIMITES,
         limpiarTexto,
@@ -22,10 +23,14 @@
     let errorMsg = $state("");
     let exitoMsg = $state("");
 
+    const cacheTabs = {
+        baseCargada: false,
+        rivalesDeporte: null,
+    };
+
     let misEquipos = $state([]);
     let rivales = $state([]);
     let desafios = $state([]);
-    let amigos = $state([]);
 
     // Panel de Desafío a otro equipo
     let rivalADesafiar = $state(null);
@@ -67,29 +72,47 @@
         }, 4000);
     }
 
-    async function cargarDatos(tab, deporte, signal) {
-        cargando = true;
-        errorMsg = "";
-        try {
-            const [resMios, resDesafios, resAmigos] = await Promise.all([
-                equiposApi.listarMios(signal),
-                equiposApi.listarDesafios(signal).catch(() => ({ data: [] })),
-                amistadesApi.listarAmigos(signal).catch(() => ({ data: [] })),
-            ]);
-            misEquipos = resMios?.data || [];
-            desafios = resDesafios?.data || [];
-            amigos = resAmigos?.data || [];
+    async function cargarDatos(tab, deporte, signal, forzarBase = false) {
+        const necesitaBase = !cacheTabs.baseCargada || forzarBase;
+        const necesitaRivales =
+            tab === "rivales" &&
+            (cacheTabs.rivalesDeporte !== deporte || forzarBase);
 
-            if (tab === "rivales") {
+        const mostrarSkeleton =
+            !cacheTabs.baseCargada ||
+            (tab === "rivales" && cacheTabs.rivalesDeporte !== deporte);
+
+        if (mostrarSkeleton) {
+            cargando = true;
+        }
+        errorMsg = "";
+
+        try {
+            if (necesitaBase) {
+                const [resMios, resDesafios] = await Promise.all([
+                    equiposApi.listarMios(signal),
+                    equiposApi
+                        .listarDesafios(signal)
+                        .catch(() => ({ data: [] })),
+                ]);
+                misEquipos = resMios?.data || [];
+                desafios = resDesafios?.data || [];
+                cacheTabs.baseCargada = true;
+            }
+
+            if (necesitaRivales) {
                 const resRiv = await equiposApi.listarRivales(deporte, signal);
                 rivales = resRiv?.data || [];
+                cacheTabs.rivalesDeporte = deporte;
             }
         } catch (err) {
             if (err.name !== "AbortError") {
                 errorMsg = err.message;
             }
         } finally {
-            cargando = false;
+            if (!signal?.aborted) {
+                cargando = false;
+            }
         }
     }
 
@@ -120,35 +143,6 @@
                     : item,
             );
             errorMsg = err.message;
-        }
-    }
-
-    async function handleAgregarMiembro(equipoId, payload) {
-        errorMsg = "";
-        procesando = true;
-        try {
-            const res = await equiposApi.agregarMiembro(equipoId, payload);
-            mostrarExito(res.message || "Jugador agregado al plantel");
-            await cargarDatos(tabActiva, filtroDeporte);
-        } catch (err) {
-            errorMsg = err.message;
-        } finally {
-            procesando = false;
-        }
-    }
-
-    async function handleQuitarMiembro(equipoId, jugadorUid, nombre) {
-        if (!confirm(`¿Quitar a ${nombre} del equipo?`)) return;
-        errorMsg = "";
-        procesando = true;
-        try {
-            await equiposApi.quitarMiembro(equipoId, jugadorUid);
-            mostrarExito("Plantel actualizado");
-            await cargarDatos(tabActiva, filtroDeporte);
-        } catch (err) {
-            errorMsg = err.message;
-        } finally {
-            procesando = false;
         }
     }
 
@@ -196,7 +190,7 @@
             mostrarExito(res.message || "¡Desafío enviado!");
             rivalADesafiar = null;
             tabActiva = "desafios";
-            await cargarDatos("desafios", filtroDeporte);
+            await cargarDatos("desafios", filtroDeporte, undefined, true);
         } catch (err) {
             errorMsg = err.message;
         } finally {
@@ -210,7 +204,7 @@
         try {
             const res = await equiposApi.responderDesafio(desafioId, aceptar);
             mostrarExito(res.message || "Desafío actualizado");
-            await cargarDatos("desafios", filtroDeporte);
+            await cargarDatos("desafios", filtroDeporte, undefined, true);
         } catch (err) {
             errorMsg = err.message;
         } finally {
@@ -323,12 +317,12 @@
         {#if tabActiva === "mios"}
             <section aria-label="Mis equipos" class="space-y-4">
                 {#if cargando}
-                    <div class="pt-card empty-state">
-                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                        <p class="font-bold text-slate-700">
-                            Cargando tus equipos...
-                        </p>
-                    </div>
+                    <SkeletonGrid
+                        cantidad={2}
+                        variante="equipo"
+                        columnas="grid-cols-1 lg:grid-cols-2"
+                        etiqueta="Cargando tus equipos..."
+                    />
                 {:else if misEquipos.length === 0}
                     <div class="pt-card empty-state">
                         <i class="bi bi-shield-plus" aria-hidden="true"></i>
@@ -505,12 +499,11 @@
                 {/if}
 
                 {#if cargando}
-                    <div class="pt-card empty-state">
-                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                        <p class="font-bold text-slate-700">
-                            Buscando equipos rivales disponibles...
-                        </p>
-                    </div>
+                    <SkeletonGrid
+                        cantidad={4}
+                        variante="partido"
+                        etiqueta="Buscando equipos rivales disponibles..."
+                    />
                 {:else if rivales.length === 0}
                     <div class="pt-card empty-state">
                         <i class="bi bi-shield-slash" aria-hidden="true"></i>
@@ -538,7 +531,13 @@
             <!-- ==================== 3. PESTAÑA MIS DESAFÍOS ==================== -->
         {:else if tabActiva === "desafios"}
             <section aria-label="Mis desafíos entre equipos" class="space-y-4">
-                {#if desafios.length === 0}
+                {#if cargando}
+                    <SkeletonGrid
+                        cantidad={2}
+                        variante="desafio"
+                        etiqueta="Cargando tus desafíos..."
+                    />
+                {:else if desafios.length === 0}
                     <div class="pt-card empty-state">
                         <i class="bi bi-trophy" aria-hidden="true"></i>
                         <h2 class="font-bold text-slate-800 text-base">
